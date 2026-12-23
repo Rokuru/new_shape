@@ -70,7 +70,7 @@ export default function NutritionPage({ go }: { go: (t: Tab) => void }) {
         <Tile label="Glucides" value={`${t.carbsG} g`} sub="le reste des calories" />
       </div>
 
-      <FoodLog target={t.calories} proteinTarget={t.proteinG} />
+      <FoodLog target={t.calories} maintenance={t.tdee} proteinTarget={t.proteinG} />
 
       {t.expectedRateKg !== undefined && (
         <div className="callout" style={{ borderColor: 'var(--warning)' }}>

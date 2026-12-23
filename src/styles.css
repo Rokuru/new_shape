@@ -41,6 +41,10 @@
   --warmup: #f59e0b;
   --warmup-soft: #fdf1d8;
   --warmup-ink: #8a4b06;
+  /* Calories au-dessus de la cible : orange jusqu'à la maintenance, rouge au-delà */
+  --kcal-warn: #f59e0b;
+  --kcal-warn-ink: #b45309;
+  --kcal-over: #d03b3b;
 
   /* Données (palette validée : contraste et daltonisme) */
   --series-1: #2563eb;
@@ -87,6 +91,8 @@
     --green-soft: #0d2e26;
     --warmup-soft: #33260c;
     --warmup-ink: #fcd34d;
+    --kcal-warn-ink: #f59e0b;
+    --kcal-over: #e5484d;
     --series-1: #3b82f6;
     --good: #22c55e;
     --critical: #f26d6d;
@@ -115,6 +121,8 @@
   --green-soft: #0d2e26;
   --warmup-soft: #33260c;
   --warmup-ink: #fcd34d;
+  --kcal-warn-ink: #f59e0b;
+  --kcal-over: #e5484d;
   --series-1: #3b82f6;
   --good: #22c55e;
   --critical: #f26d6d;
@@ -2305,8 +2313,20 @@ table.compare tr.group th {
   gap: 4px;
   margin-bottom: 8px;
 }
+.goal-bar > span.warn {
+  background: var(--kcal-warn);
+}
 .goal-bar > span.over {
-  background: var(--critical);
+  background: var(--kcal-over);
+}
+.kcal-left {
+  margin: 6px 0 12px;
+}
+.kcal-left.warn {
+  color: var(--kcal-warn-ink);
+}
+.kcal-left.over {
+  color: var(--critical);
 }
 .food-add {
   display: grid;
@@ -2536,8 +2556,11 @@ table.compare tr.group th {
   height: 100%;
   background: var(--brand-gradient);
 }
+.food-week-bar > span.warn {
+  background: var(--kcal-warn);
+}
 .food-week-bar > span.over {
-  background: var(--critical);
+  background: var(--kcal-over);
 }
 
 .nowrap {
