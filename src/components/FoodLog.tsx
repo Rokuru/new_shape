@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { addDays, firstOfMonth } from '../lib/dates';
-import { foodPeriod, mondayOf, type FoodDay, type FoodRange } from '../lib/foodHistory';
+import { foodPeriod, kcalLevel, mondayOf, type FoodDay, type FoodRange } from '../lib/foodHistory';
 import { copyMeals, uid, useStore } from '../lib/store';
 import { useToday } from '../hooks/useToday';
 import type { FoodEntry, FoodFavorite } from '../lib/types';
@@ -202,7 +202,7 @@ function EntryRow({ e }: { e: FoodEntry }) {
 }
 
 /** Historique des prises : navigation par jour, modification, suppression, ajout oublié. */
-function FoodHistory({ target, proteinTarget, onClose }: { target: number; proteinTarget: number; onClose: () => void }) {
+function FoodHistory({ target, maintenance, proteinTarget, onClose }: { target: number; maintenance: number; proteinTarget: number; onClose: () => void }) {
   const food = useStore((s) => s.food);
   const todayKey = useToday();
   const [day, setDay] = useState(todayKey);
@@ -210,7 +210,7 @@ function FoodHistory({ target, proteinTarget, onClose }: { target: number; prote
   const topRef = useRef<HTMLDivElement>(null);
   const entries = food.filter((f) => f.date === day).sort((a, b) => a.at.localeCompare(b.at));
   const total = dayTotal(food, day);
-  const period = useMemo(() => foodPeriod(food, todayKey, range, target), [food, todayKey, range, target]);
+  const period = useMemo(() => foodPeriod(food, todayKey, range, target, maintenance), [food, todayKey, range, target, maintenance]);
   const pick = (d: string) => {
     setDay(d);
     // La liste peut couvrir des mois : on remonte voir les repas du jour choisi.
@@ -221,7 +221,7 @@ function FoodHistory({ target, proteinTarget, onClose }: { target: number; prote
       <button className={`food-week-row ${d.date === day ? 'on' : ''}`} onClick={() => pick(d.date)}>
         <span>{d.date === todayKey ? 'Aujourd’hui' : firstOfMonth(fmtDate(d.date, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
         <span className="food-week-bar">
-          <span style={{ width: `${Math.min(100, (d.kcal / target) * 100)}%` }} className={d.kcal > target ? 'over' : ''} />
+          <span style={{ width: `${Math.min(100, (d.kcal / target) * 100)}%` }} className={kcalLevel(d.kcal, target, maintenance)} />
         </span>
         <span className="small">
           {d.kcal ? `${fmtNum(d.kcal, 0)} kcal` : '—'}
@@ -270,7 +270,8 @@ function FoodHistory({ target, proteinTarget, onClose }: { target: number; prote
       {period.logged > 0 && (
         <p className="small secondary" style={{ margin: '0 0 8px' }}>
           Moyenne sur {plural(period.logged, 'jour noté', 'jours notés')}, hors aujourd’hui : <b>{fmtNum(period.kcal, 0)} kcal</b> et <b>{fmtNum(period.proteinG, 0)} g</b> de protéines par
-          jour · {period.over ? plural(period.over, 'jour', 'jours') : 'aucun jour'} au-dessus de la cible ({fmtNum(target, 0)} kcal).
+          jour · {period.over ? plural(period.over, 'jour', 'jours') : 'aucun jour'} au-dessus de la cible ({fmtNum(target, 0)} kcal)
+          {period.over > 0 && target < maintenance && `, dont ${period.overMaintenance || 'aucun'} au-dessus de ta maintenance (${fmtNum(maintenance, 0)} kcal)`}.
         </p>
       )}
       {range === 7 ? (
@@ -295,13 +296,15 @@ function FoodHistory({ target, proteinTarget, onClose }: { target: number; prote
 }
 
 /** Carte « Mangé aujourd'hui » : total du jour (0 au réveil), reste par rapport à la cible, ajout rapide. */
-export default function FoodLog({ target, proteinTarget }: { target: number; proteinTarget: number }) {
+export default function FoodLog({ target, maintenance, proteinTarget }: { target: number; maintenance: number; proteinTarget: number }) {
   const food = useStore((s) => s.food);
   const todayKey = useToday();
   const [open, setOpen] = useState(false);
   const total = dayTotal(food, todayKey);
   const count = food.filter((f) => f.date === todayKey).length;
   const left = target - total;
+  const level = kcalLevel(total, target, maintenance);
+  const margin = maintenance - total;
   const pct = Math.min(100, Math.round((total / target) * 100));
   const protein = dayProtein(food, todayKey);
   const protPct = Math.min(100, Math.round((protein / proteinTarget) * 100));
@@ -319,10 +322,12 @@ export default function FoodLog({ target, proteinTarget }: { target: number; pro
         <span className="secondary"> / {fmtNum(target, 0)} kcal</span>
       </div>
       <div className="goal-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Calories mangées par rapport à la cible">
-        <span style={{ width: `${pct}%` }} className={left < 0 ? 'over' : ''} />
+        <span style={{ width: `${pct}%` }} className={level} />
       </div>
-      <p className="small" style={{ margin: '6px 0 12px', color: left < 0 ? 'var(--critical)' : undefined }}>
+      <p className={`small kcal-left ${level}`}>
         {left >= 0 ? `Reste ${fmtNum(left, 0)} kcal` : `Cible dépassée de ${fmtNum(-left, 0)} kcal`}
+        {level === 'warn' && ` · encore ${fmtNum(margin, 0)} kcal avant ta maintenance (${fmtNum(maintenance, 0)} kcal)`}
+        {level === 'over' && target < maintenance && ` · ${fmtNum(-margin, 0)} kcal au-dessus de ta maintenance (${fmtNum(maintenance, 0)} kcal)`}
       </p>
       <div className="food-prot">
         <div className="spread small">
@@ -338,7 +343,7 @@ export default function FoodLog({ target, proteinTarget }: { target: number; pro
       <CopyPreviousDay day={todayKey} />
       <FavoriteChips day={todayKey} />
       <AddForm day={todayKey} />
-      {open && <FoodHistory target={target} proteinTarget={proteinTarget} onClose={() => setOpen(false)} />}
+      {open && <FoodHistory target={target} maintenance={maintenance} proteinTarget={proteinTarget} onClose={() => setOpen(false)} />}
     </div>
   );
 }
